@@ -29,10 +29,36 @@ function generateICS(timetable) {
     "Sunday": 0,
   };
 
+ 
+  const colorPalette = [
+    { googleId: "1", cssName: "lavender" },
+    { googleId: "2", cssName: "sage" },
+    { googleId: "3", cssName: "purple" },
+    { googleId: "4", cssName: "salmon" },
+    { googleId: "5", cssName: "gold" },
+    { googleId: "6", cssName: "orange" },
+    { googleId: "7", cssName: "turquoise" },
+    { googleId: "8", cssName: "gray" },
+    { googleId: "9", cssName: "royalblue" },
+    { googleId: "10", cssName: "seagreen" },
+    { googleId: "11", cssName: "crimson" },
+  ];
+
+  
+  const subjectColorMap = new Map();
+  timetable.forEach((entry) => {
+    const key = entry.courseName.trim();
+    if (!subjectColorMap.has(key)) {
+      const assigned = colorPalette[subjectColorMap.size % colorPalette.length];
+      subjectColorMap.set(key, assigned);
+    }
+  });
+
   const pad = (n) => (n < 10 ? "0" + n : n);
-  const now = new Date();
-  const currentWeekMonday = new Date(2026, 6, 6);
-  currentWeekMonday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(0, 0, 0, 0);
 
   const escapeICS = (str) =>
     str.replace(/\\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
@@ -50,8 +76,9 @@ X-WR-TIMEZONE:Asia/Kolkata
     const dow = dayMap[day];
     if (dow === undefined) return;
 
-    const eventDate = new Date(currentWeekMonday);
-    eventDate.setDate(currentWeekMonday.getDate() + dow - 1);
+    const daysUntilNext = (dow - tomorrow.getDay() + 7) % 7;
+    const eventDate = new Date(tomorrow);
+    eventDate.setDate(tomorrow.getDate() + daysUntilNext);
 
     const [sh, sm] = startTime.split(":").map(Number);
     const [eh, em] = endTime.split(":").map(Number);
@@ -71,24 +98,24 @@ X-WR-TIMEZONE:Asia/Kolkata
     const summary = escapeICS(`[${entry.type}] ${courseName}`);
     const description = escapeICS(`${courseName} in ${block} Room ${room}`);
     const category = entry.type === "LAB" ? "Lab" : "Theory";
-    let color = '11';
-    if (entry.room.endsWith('L')) color = '1';
+    const subjectColor = subjectColorMap.get(courseName.trim());
 
     ics += `BEGIN:VEVENT
 UID:${uid}
 DTSTAMP:${dtStamp}
 DTSTART;TZID=Asia/Kolkata:${formatDate(start)}
 DTEND;TZID=Asia/Kolkata:${formatDate(end)}
-RRULE:FREQ=WEEKLY;UNTIL=20261103T235900Z
+RRULE:FREQ=WEEKLY;UNTIL=20270419T182900Z
 SUMMARY:${summary}
 LOCATION:${location}
 DESCRIPTION:${description}
 CATEGORIES:${category}
+COLOR:${subjectColor.cssName}
+X-GOOGLE-CALENDAR-COLOR:${subjectColor.googleId}
 BEGIN:VALARM
 TRIGGER:-PT30M
 ACTION:DISPLAY
 DESCRIPTION:Reminder
-X-GOOGLE-CALENDAR-COLOR:${color}
 END:VALARM
 BEGIN:VALARM
 TRIGGER:-PT15M
@@ -111,7 +138,4 @@ function downloadICS(content) {
   a.download = "Timetable.ics";
   a.click();
   URL.revokeObjectURL(url);
-
 }
-
-
